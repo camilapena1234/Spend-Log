@@ -1,5 +1,6 @@
 #include "Purchase.h"
 #include "SpendLog.h"
+#include "TopHeap.h"
 #include "TotalsTable.h"
 
 #include <cstddef>
@@ -17,6 +18,7 @@ void printHelp() {
               << "  totals category | totals store         spending totals, largest first\n"
               << "  spent NAME                             total for one category or store\n"
               << "  range FROM TO                          purchases between two dates (YYYY-MM-DD)\n"
+              << "  top [N]                                N biggest purchases (default 5)\n"
               << "  stats                                  data-structure sizes\n"
               << "  load FILE.csv                          add purchases from a CSV file\n"
               << "  help                                   show this list\n"
@@ -119,6 +121,39 @@ void printRange(const SpendLog& log, const std::string& args) {
               << " of " << log.byDate().size() << " tree nodes)\n";
 }
 
+void printTop(const SpendLog& log, const std::string& args) {
+    std::size_t n = 5;
+    if (!args.empty()) {
+        bool digits = args.size() <= 6;
+        for (char c : args) {
+            if (c < '0' || c > '9') digits = false;
+        }
+        if (!digits || std::stoul(args) == 0) {
+            std::cout << "error: usage: top N   (N is a whole number from 1 to 999999)\n";
+            return;
+        }
+        n = std::stoul(args);
+    }
+    if (log.all().empty()) {
+        std::cout << "No purchases yet.\n";
+        return;
+    }
+    TopHeap heap(log.all());
+    const std::size_t buildComparisons = heap.comparisons();
+    std::size_t shown = 0;
+    long long total = 0;
+    while (shown < n) {
+        const auto next = heap.takeBiggest();
+        if (!next) break;
+        ++shown;
+        total += next->cents;
+        std::cout << std::setw(3) << shown << ". " << formatPurchase(*next) << '\n';
+    }
+    std::cout << "Top " << shown << " of " << log.all().size() << " purchase(s) total " << formatCents(total)
+              << "  (" << buildComparisons << " comparisons to build the heap, "
+              << heap.comparisons() - buildComparisons << " to take " << shown << ")\n";
+}
+
 void printStats(const SpendLog& log) {
     std::cout << "Purchases:        " << log.all().size() << '\n'
               << "Date tree:        " << log.byDate().size() << " nodes, height " << log.byDate().height() << '\n'
@@ -161,6 +196,8 @@ int main(int argc, char* argv[]) {
             else printSpent(log, rest);
         } else if (command == "range") {
             printRange(log, rest);
+        } else if (command == "top") {
+            printTop(log, rest);
         } else if (command == "stats") {
             printStats(log);
         } else if (command == "load") {
