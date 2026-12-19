@@ -1,6 +1,9 @@
 #include "Purchase.h"
 #include "SpendLog.h"
+#include "TotalsTable.h"
 
+#include <cstddef>
+#include <iomanip>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -11,6 +14,8 @@ void printHelp() {
     std::cout << "Commands:\n"
               << "  list                                   show every purchase\n"
               << "  add YYYY-MM-DD,store,category,amount   add a purchase\n"
+              << "  totals category | totals store         spending totals, largest first\n"
+              << "  spent NAME                             total for one category or store\n"
               << "  load FILE.csv                          add purchases from a CSV file\n"
               << "  help                                   show this list\n"
               << "  quit                                   exit\n";
@@ -38,6 +43,50 @@ void listAll(const SpendLog& log) {
     std::cout << log.all().size() << " purchase(s), total " << formatCents(log.totalCents()) << '\n';
 }
 
+void sortByTotalDescending(std::vector<TotalEntry>& rows) {
+    for (std::size_t i = 1; i < rows.size(); ++i) {
+        TotalEntry moving = rows[i];
+        std::size_t j = i;
+        while (j > 0 && (rows[j - 1].cents < moving.cents
+                         || (rows[j - 1].cents == moving.cents && rows[j - 1].key > moving.key))) {
+            rows[j] = rows[j - 1];
+            --j;
+        }
+        rows[j] = moving;
+    }
+}
+
+void printTotals(const SpendLog& log, const TotalsTable& table, const std::string& label) {
+    std::vector<TotalEntry> rows = table.entries();
+    if (rows.empty()) {
+        std::cout << "No purchases yet.\n";
+        return;
+    }
+    sortByTotalDescending(rows);
+    std::cout << std::left << std::setw(20) << label << std::right << std::setw(12) << "Total"
+              << std::setw(8) << "Count" << std::setw(8) << "Share" << '\n';
+    for (const TotalEntry& row : rows) {
+        const long long share = log.totalCents() == 0 ? 0 : (row.cents * 1000 + log.totalCents() / 2) / log.totalCents();
+        std::cout << std::left << std::setw(20) << row.key << std::right << std::setw(12) << formatCents(row.cents)
+                  << std::setw(8) << row.count << std::setw(6) << share / 10 << '.' << share % 10 << "%\n";
+    }
+    std::cout << std::left << std::setw(20) << "All" << std::right << std::setw(12) << formatCents(log.totalCents())
+              << std::setw(8) << log.all().size() << '\n';
+}
+
+void printSpent(const SpendLog& log, const std::string& name) {
+    bool found = false;
+    if (const auto c = log.byCategory().find(name)) {
+        std::cout << "Category " << name << ": " << formatCents(c->cents) << " over " << c->count << " purchase(s)\n";
+        found = true;
+    }
+    if (const auto s = log.byStore().find(name)) {
+        std::cout << "Store " << name << ": " << formatCents(s->cents) << " over " << s->count << " purchase(s)\n";
+        found = true;
+    }
+    if (!found) std::cout << "No category or store named \"" << name << "\" (names are case-sensitive)\n";
+}
+
 }
 
 int main(int argc, char* argv[]) {
@@ -62,6 +111,13 @@ int main(int argc, char* argv[]) {
             printHelp();
         } else if (command == "list") {
             listAll(log);
+        } else if (command == "totals") {
+            if (rest == "category") printTotals(log, log.byCategory(), "Category");
+            else if (rest == "store") printTotals(log, log.byStore(), "Store");
+            else std::cout << "error: usage: totals category | totals store\n";
+        } else if (command == "spent") {
+            if (rest.empty()) std::cout << "error: usage: spent NAME\n";
+            else printSpent(log, rest);
         } else if (command == "load") {
             if (rest.empty()) std::cout << "error: usage: load FILE.csv\n";
             else loadInto(log, rest);
