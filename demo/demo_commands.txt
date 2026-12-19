@@ -1,0 +1,12 @@
+help
+totals category
+spent Food
+range 2026-12-01 2026-12-15
+top 5
+add 2026-12-27,ShopRite,Groceries,12.50
+spent Groceries
+range 2026-12-15 2026-12-01
+add 2026-02-30,Wawa,Food,5.00
+load sample_data/bad_rows.csv
+stats
+quit
