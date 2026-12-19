@@ -1,0 +1,10 @@
+date,store,category,amount
+2026-12-01,Wawa,Food,5.00
+2026-13-01,Wawa,Food,5.00
+2026-02-30,Wawa,Food,5.00
+2026-12-01,Wawa,Food,-3.00
+2026-12-01,Wawa,Food,abc
+2026-12-01,Wawa,Food
+2026-12-01,,Food,5.00
+2026-12-01,Wawa,Food,5.123
+2024-02-29,Wawa,Food,0
