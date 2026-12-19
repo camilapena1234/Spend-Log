@@ -51,3 +51,11 @@ All three are written by hand. I won't use `std::unordered_map`, `std::map`, `st
 I'll commit after each milestone.
 
 ## Changes in direction
+- 2026-12-19: Added a `spent NAME` command for looking up one category or store,
+  and a small hand-written insertion sort that prints totals largest-first. The
+  number of categories and stores is small, so an O(k²) sort on k entries is fine.
+  The data structures in the plan haven't changed.
+- 2026-12-19: The sample CSV is already in date order, which would make a plain BST
+  degenerate into a linked list (height n, O(n) per range query). I changed the date
+  tree to a self-balancing AVL tree (rotations after each insert) so the height stays
+  O(log n). Added a `stats` command that prints the tree height to show this.

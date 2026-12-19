@@ -16,6 +16,8 @@ void printHelp() {
               << "  add YYYY-MM-DD,store,category,amount   add a purchase\n"
               << "  totals category | totals store         spending totals, largest first\n"
               << "  spent NAME                             total for one category or store\n"
+              << "  range FROM TO                          purchases between two dates (YYYY-MM-DD)\n"
+              << "  stats                                  data-structure sizes\n"
               << "  load FILE.csv                          add purchases from a CSV file\n"
               << "  help                                   show this list\n"
               << "  quit                                   exit\n";
@@ -87,6 +89,45 @@ void printSpent(const SpendLog& log, const std::string& name) {
     if (!found) std::cout << "No category or store named \"" << name << "\" (names are case-sensitive)\n";
 }
 
+void printRange(const SpendLog& log, const std::string& args) {
+    std::istringstream in(args);
+    std::string fromText;
+    std::string toText;
+    std::string extra;
+    if (!(in >> fromText >> toText) || (in >> extra)) {
+        std::cout << "error: usage: range YYYY-MM-DD YYYY-MM-DD\n";
+        return;
+    }
+    const auto from = parseDate(fromText);
+    if (!from) {
+        std::cout << "error: " << from.error() << '\n';
+        return;
+    }
+    const auto to = parseDate(toText);
+    if (!to) {
+        std::cout << "error: " << to.error() << '\n';
+        return;
+    }
+    if (*from > *to) {
+        std::cout << "error: start date " << fromText << " is after end date " << toText << '\n';
+        return;
+    }
+    const RangeResult result = log.byDate().range(*from, *to);
+    for (const Purchase& p : result.purchases) std::cout << formatPurchase(p) << '\n';
+    std::cout << result.purchases.size() << " purchase(s) from " << fromText << " to " << toText
+              << ", total " << formatCents(result.totalCents) << "  (visited " << result.nodesVisited
+              << " of " << log.byDate().size() << " tree nodes)\n";
+}
+
+void printStats(const SpendLog& log) {
+    std::cout << "Purchases:        " << log.all().size() << '\n'
+              << "Date tree:        " << log.byDate().size() << " nodes, height " << log.byDate().height() << '\n'
+              << "Category table:   " << log.byCategory().size() << " keys in " << log.byCategory().bucketCount()
+              << " buckets, longest chain " << log.byCategory().longestChain() << '\n'
+              << "Store table:      " << log.byStore().size() << " keys in " << log.byStore().bucketCount()
+              << " buckets, longest chain " << log.byStore().longestChain() << '\n';
+}
+
 }
 
 int main(int argc, char* argv[]) {
@@ -118,6 +159,10 @@ int main(int argc, char* argv[]) {
         } else if (command == "spent") {
             if (rest.empty()) std::cout << "error: usage: spent NAME\n";
             else printSpent(log, rest);
+        } else if (command == "range") {
+            printRange(log, rest);
+        } else if (command == "stats") {
+            printStats(log);
         } else if (command == "load") {
             if (rest.empty()) std::cout << "error: usage: load FILE.csv\n";
             else loadInto(log, rest);
